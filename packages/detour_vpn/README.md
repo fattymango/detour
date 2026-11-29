@@ -51,3 +51,5 @@ See [`tunnel_config.dart`](lib/src/models/tunnel_config.dart) for the config sha
 ## How it works
 
 The Dart API talks to a native `TunnelVpnService` over a Flutter method/event channel. The service owns a TUN interface and relays raw IP packets to `detour-server` over a certificate-pinned TLS connection (see the [server README](../../server/README.md) for the wire protocol). Split-tunneling is just `VpnService.Builder.addAllowedApplication` for the packages in a config's `apps` list.
+
+Free servers (`addWarp`) carry packets over Cloudflare WARP's MASQUE protocol instead, through a small Go program in [`warp/`](warp) that the service runs as a child process. Build it with `warp/build.sh` (needs Go and `ANDROID_NDK_HOME`), and set `packaging.jniLibs.useLegacyPackaging = true` in your app, so Android extracts it. Without it, `warpAvailable()` returns false. Show users Cloudflare's terms before calling `addWarp`.

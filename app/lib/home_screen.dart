@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:installed_apps/installed_apps.dart';
 
 import 'app_selector_screen.dart';
+import 'free_server.dart';
 import 'idle_minutes_dialog.dart';
 import 'idle_screen.dart';
 import 'import_dialog.dart';
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _idleMinutes = 5;
   bool _askBattery = false;
   bool _batteryDismissed = false;
+  bool _warpAvailable = false;
   final _appNames = <String, String>{};
 
   bool get _busy => _status.state == TunnelState.connecting || _status.state == TunnelState.reconnecting;
@@ -52,6 +54,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     _checkBattery();
     _loadIdle();
+    _vpn.warpAvailable().then((v) {
+      if (mounted) setState(() => _warpAvailable = v);
+    });
     _start();
   }
 
@@ -154,11 +159,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _loadIdle();
   }
 
-  Future<void> _addFirstServer() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => ImportDialog(vpn: _vpn, existingNames: const {}, pasteFirst: true),
-    );
+  Future<void> _addFirstServer({bool free = false}) async {
+    final name = free
+        ? await addFreeServer(context, _vpn, const {})
+        : await showDialog<String>(
+            context: context,
+            builder: (_) => ImportDialog(vpn: _vpn, existingNames: const {}, pasteFirst: true),
+          );
     if (name == null || !mounted) return;
     setState(() => _selectedName = name);
     await _loadConfigs();
@@ -246,10 +253,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     icon: Icons.vpn_key_outlined,
                     title: 'Add your first server',
                     body: 'Copy the invite link you were sent, then paste it here.',
-                    action: FilledButton.icon(
-                      onPressed: _addFirstServer,
-                      icon: const Icon(Icons.content_paste),
-                      label: const Text('Paste invite link'),
+                    action: Column(
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _addFirstServer,
+                          icon: const Icon(Icons.content_paste),
+                          label: const Text('Paste invite link'),
+                        ),
+                        if (_warpAvailable) ...[
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () => _addFirstServer(free: true),
+                            child: const Text('No invite? Use a free server'),
+                          ),
+                        ],
+                      ],
                     ),
                   )
                 : _dashboard(config),
@@ -300,7 +318,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 InfoCard(
                   icon: Icons.dns_outlined,
                   title: config.name,
-                  detail: '${config.endpointHost}',
+                  detail: config.warp ? freeServerDetail : '${config.endpointHost}',
                   onTap: _openServers,
                 ),
                 const SizedBox(height: 8),

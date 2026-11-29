@@ -41,6 +41,19 @@ class VpnRepository {
     }
   }
 
+  /// Whether this build can add free servers through Cloudflare WARP.
+  Future<bool> warpAvailable() => _channel.warpAvailable();
+
+  /// Registers a new device with Cloudflare WARP and saves it as a server.
+  /// The user must have accepted Cloudflare's terms first.
+  Future<void> addWarp(String name) async {
+    try {
+      await _channel.addWarp(name);
+    } on PlatformException catch (e) {
+      throw VpnRepositoryException(e.message ?? "Couldn't add a free server");
+    }
+  }
+
   /// Checks a link or config text without saving it. The name is a suggestion
   /// and may be empty.
   Future<TunnelConfig> previewConfig(String text) async {

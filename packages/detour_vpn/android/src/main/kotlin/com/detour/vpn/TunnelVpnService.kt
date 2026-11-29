@@ -54,11 +54,11 @@ class TunnelVpnService : VpnService() {
 
     private var tunFd: ParcelFileDescriptor? = null
 
-    // What tunFd was set up for.
+    // What tunFd was set up for: address, prefix and MTU.
     private var tunAddress: String? = null
     private var tunApps: Set<String> = emptySet()
 
-    private var client: TunnelClient? = null
+    private var client: Tunnel? = null
     private var relayThreads: List<Thread> = emptyList()
 
     // Closing this ends the tun-to-server thread's wait for packets.
@@ -289,7 +289,8 @@ class TunnelVpnService : VpnService() {
     /** Pings the server, and drops the connection (so it reconnects) without an answer. */
     private fun checkConnection(holdAwake: Boolean) {
         val current = client ?: return
-        val out = current.socket?.outputStream ?: return
+        if (current.local) return
+        val out = current.output
         if (!checking.compareAndSet(false, true)) return
         if (holdAwake) wakeLock.acquire(CHECK_TIMEOUT_MS + 2_000)
         val sentAt = SystemClock.elapsedRealtime()
@@ -312,6 +313,7 @@ class TunnelVpnService : VpnService() {
 
     // Routers forget idle connections, so ping now and then even while asleep.
     private fun scheduleChecks(idle: Long?) {
+        if (idle == null && client?.local == true) return cancelChecks()
         val untilIdle = if (idle == null) ALARM_INTERVAL_MS else IdleTracker.nextCheckMs(idle, idleStop.limitMs)
         getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
@@ -360,32 +362,38 @@ class TunnelVpnService : VpnService() {
             closeSession()
 
             val config = ConfigStore(applicationContext).loadConfig(name)
-            val tunnelClient = TunnelClient(config)
-            tunnelClient.connectAndAuthenticate()
-            // Silence is normal; checkConnection() finds dead connections.
-            tunnelClient.socket!!.soTimeout = 0
-            client = tunnelClient
+            val tunnel: Tunnel = if (config.warp != null) {
+                WarpClient(WarpClient.helper(applicationInfo.nativeLibraryDir), config.warp).apply { connect() }
+            } else {
+                TunnelClient(config).apply {
+                    connectAndAuthenticate()
+                    // Silence is normal; checkConnection() finds dead connections.
+                    socket!!.soTimeout = 0
+                }
+            }
+            client = tunnel
+            // Again, now that the kind of tunnel is known: WARP needs no keep-alive alarm.
+            scheduleChecks(idleTime())
 
-            val address = tunnelClient.assignedAddress!!
+            val address = "${tunnel.address}/${tunnel.prefix}@${tunnel.mtu}"
             // This app stays outside its own tunnel, so it can always reach the server.
             val included = config.includedApplications.filter { it != packageName }.toSet()
             val reuse = tunFd != null && tunAddress == address && tunApps == included
-            if (!reuse) establish(address, included)
+            if (!reuse) establish(tunnel, address, included)
             val pfd = tunFd!!
 
             // Swap the "Connecting..." notification for the real one, now
             // that a session is actually up.
             startForeground(NOTIFICATION_ID, buildNotification("Connected: $name"))
 
-            val socket = tunnelClient.socket!!
-            val socketOut = socket.outputStream
+            val socketOut = tunnel.output
             val tunOut = FileOutputStream(pfd.fileDescriptor)
             val (stopRead, stopWrite) = Os.pipe().let { it[0] to it[1] }
             stopPipe = stopWrite
             lastReceived = SystemClock.elapsedRealtime()
 
             val tunToServer = Thread({ relayTunToServer(pfd.fileDescriptor, stopRead, socketOut, mySession, first.takeIf { reuse }) }, "tun-to-server")
-            val serverToTun = Thread({ relayServerToTun(socket.inputStream, tunOut, mySession) }, "server-to-tun")
+            val serverToTun = Thread({ relayServerToTun(tunnel.input, tunOut, mySession) }, "server-to-tun")
             relayThreads = listOf(tunToServer, serverToTun)
             tunToServer.start()
             serverToTun.start()
@@ -397,7 +405,7 @@ class TunnelVpnService : VpnService() {
         } catch (e: Exception) {
             Log.e(TAG, "connect failed", e)
             VpnLogStore.log("Connect to $name failed: ${e.message}")
-            val fatal = e is AccessDeniedException || e is DataLimitException || e is UnclaimedInviteException ||
+            val fatal = e is AccessDeniedException || e is DataLimitException || e is UnclaimedInviteException || e is WarpLoginException ||
                 e is ConfigParseException || e is IllegalArgumentException
             handleSessionEnded(mySession, name, if (fatal) e.message else null)
         } finally {
@@ -405,13 +413,13 @@ class TunnelVpnService : VpnService() {
         }
     }
 
-    private fun establish(address: String, included: Set<String>) {
+    private fun establish(tunnel: Tunnel, key: String, included: Set<String>) {
         val builder = Builder()
             .setSession("detour")
-            .addAddress(address, 24)
+            .addAddress(tunnel.address, tunnel.prefix)
             .addRoute("0.0.0.0", 0)
             .addDnsServer("1.1.1.1")
-            .setMtu(1400)
+            .setMtu(tunnel.mtu)
 
         if (included.isEmpty()) builder.addDisallowedApplication(packageName)
         for (pkg in included) {
@@ -435,7 +443,7 @@ class TunnelVpnService : VpnService() {
         }
         val old = tunFd
         tunFd = pfd ?: throw IOException("VpnService.Builder.establish() returned null")
-        tunAddress = address
+        tunAddress = key
         tunApps = included
         runCatching { old?.close() }
     }

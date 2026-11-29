@@ -123,8 +123,23 @@ fun claimInvite(config: TunnelConfig, newPassword: String): Boolean {
     }
 }
 
+/** One connection carrying IP packets as frames with a 2-byte length; frame `1` is a ping, answered by `2`. */
+interface Tunnel {
+    val input: InputStream
+    val output: OutputStream
+    val address: String
+    val prefix: Int
+    val mtu: Int
+
+    /** The other end is a local process that keeps its own connection alive, so no pings or alarms are needed. */
+    val local: Boolean
+
+    /** Never blocks. */
+    fun close()
+}
+
 /** Handles the TLS connect + username/password auth handshake for one session. */
-class TunnelClient(private val config: TunnelConfig) {
+class TunnelClient(private val config: TunnelConfig) : Tunnel {
     var socket: SSLSocket? = null
         private set
     private var raw: Socket? = null
@@ -145,8 +160,15 @@ class TunnelClient(private val config: TunnelConfig) {
         socket = s
     }
 
+    override val input get() = socket!!.inputStream
+    override val output get() = socket!!.outputStream
+    override val address get() = assignedAddress!!
+    override val prefix = 24
+    override val mtu = 1400
+    override val local = false
+
     /** Never blocks, even if the connection is stuck mid-write. */
-    fun close() {
+    override fun close() {
         try {
             raw?.close()
         } catch (_: Exception) {

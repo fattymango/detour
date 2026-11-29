@@ -23,3 +23,6 @@ packages/detour_vpn/pubspec.lock
 *.jks
 key.properties
 users.db
+
+# Built by packages/detour_vpn/warp/build.sh
+packages/detour_vpn/android/src/main/jniLibs/

@@ -19,6 +19,8 @@ data class TunnelConfig(
     val password: String,
     val fingerprint: String,
     val includedApplications: List<String>,
+    /** Account JSON for a Cloudflare WARP free server; then the other fields are unused. */
+    val warp: String? = null,
 )
 
 class ConfigParseException(message: String) : Exception(message)
@@ -103,6 +105,7 @@ private fun parseLines(text: String): TunnelConfig {
         }
     }
 
+    fields["warp"]?.let { return TunnelConfig("", "", 0, "", "", "", apps, warp = it) }
     val host = fields["host"] ?: throw ConfigParseException("Missing 'host'")
     val port = fields["port"]?.toIntOrNull() ?: throw ConfigParseException("Missing/invalid 'port'")
     val username = fields["username"] ?: throw ConfigParseException("Missing 'username'")
@@ -122,6 +125,11 @@ private fun parseLines(text: String): TunnelConfig {
 
 internal fun serializeConfig(config: TunnelConfig): String {
     val sb = StringBuilder()
+    if (config.warp != null) {
+        sb.appendLine("warp: ${config.warp}")
+        sb.appendLine("apps: ${config.includedApplications.joinToString(",")}")
+        return sb.toString()
+    }
     sb.appendLine("host: ${config.host}")
     sb.appendLine("port: ${config.port}")
     sb.appendLine("username: ${config.username}")
@@ -179,6 +187,14 @@ class ConfigStore internal constructor(private val dir: File, private val cipher
         val sealedClaimed = seal(claimed)
         val sealedAsIs = seal(config)
         write(name, if (claim(config, claimed.password)) sealedClaimed else sealedAsIs)
+    }
+
+    /** Saves a free server for a registered WARP [account]. */
+    @Synchronized
+    fun addWarp(name: String, account: String) {
+        checkName(name)
+        if (fileFor(name).exists()) throw ConfigParseException("You already have a server with this name")
+        write(name, seal(TunnelConfig("", "", 0, "", "", "", emptyList(), warp = account)))
     }
 
     fun listNames(): List<String> {
@@ -244,6 +260,7 @@ class ConfigStore internal constructor(private val dir: File, private val cipher
             "includedApplications" to config.includedApplications,
             "endpointHost" to config.host,
             "endpointPort" to config.port,
+            "warp" to (config.warp != null),
         )
     }
 

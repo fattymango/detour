@@ -188,6 +188,20 @@ class DetourVpnPlugin :
                 }
             }
 
+            "warpAvailable" -> result.success(WarpClient.helper(appContext.applicationInfo.nativeLibraryDir).exists())
+
+            "addWarp" -> {
+                val name = args["name"] as String
+                thread {
+                    try {
+                        configStore.addWarp(name, WarpClient.register(WarpClient.helper(appContext.applicationInfo.nativeLibraryDir)))
+                        mainHandler.post { result.success(null) }
+                    } catch (e: Exception) {
+                        mainHandler.post { result.error("add_failed", e.message ?: "Couldn't add a free server", null) }
+                    }
+                }
+            }
+
             "listConfigs" -> {
                 try {
                     // Skips configs this device can't decrypt, which can only be added again.
@@ -240,7 +254,12 @@ class DetourVpnPlugin :
                         val request = JSONObject().put("op", op).put("username", username)
                             .put("speedKbps", (args["speedKbps"] as? Number)?.toLong() ?: 0L)
                             .put("quotaBytes", (args["quotaBytes"] as? Number)?.toLong() ?: 0L)
-                        val reply = JSONObject(sendAdminRequest(configStore.loadConfig(name), request.toString()))
+                        val config = configStore.loadConfig(name)
+                        if (config.warp != null) {
+                            mainHandler.post { result.error("admin_failed", "A free server has no users", null) }
+                            return@thread
+                        }
+                        val reply = JSONObject(sendAdminRequest(config, request.toString()))
                         val error = reply.optString("error")
                         val password = reply.optString("password")
                         val users = reply.optJSONArray("users") ?: JSONArray()

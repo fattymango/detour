@@ -35,6 +35,12 @@ class VpnChannel {
     return _methodChannel.invokeMethod('importConfig', {'name': name, 'text': text});
   }
 
+  Future<bool> warpAvailable() async {
+    return await _methodChannel.invokeMethod<bool>('warpAvailable') ?? false;
+  }
+
+  Future<void> addWarp(String name) => _methodChannel.invokeMethod('addWarp', {'name': name});
+
   Future<Map<dynamic, dynamic>> previewConfig(String text) async {
     return (await _methodChannel.invokeMethod<Map<dynamic, dynamic>>('previewConfig', {'text': text}))!;
   }

@@ -7,6 +7,7 @@ class TunnelConfig extends Equatable {
     this.endpointHost,
     this.endpointPort,
     this.username,
+    this.warp = false,
   });
 
   factory TunnelConfig.fromMap(Map<dynamic, dynamic> map) {
@@ -18,6 +19,7 @@ class TunnelConfig extends Equatable {
       endpointHost: map['endpointHost'] as String?,
       endpointPort: (map['endpointPort'] as num?)?.toInt(),
       username: map['username'] as String?,
+      warp: map['warp'] as bool? ?? false,
     );
   }
 
@@ -26,9 +28,12 @@ class TunnelConfig extends Equatable {
   final String? endpointHost;
   final int? endpointPort;
 
+  /// A free server through Cloudflare WARP, with no host of its own.
+  final bool warp;
+
   /// Only set by a preview.
   final String? username;
 
   @override
-  List<Object?> get props => [name, includedApplications, endpointHost, endpointPort, username];
+  List<Object?> get props => [name, includedApplications, endpointHost, endpointPort, username, warp];
 }

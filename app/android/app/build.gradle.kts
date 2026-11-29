@@ -33,6 +33,9 @@ android {
         versionName = flutter.versionName
     }
 
+    // The free-server helper runs as a program, so it must be extracted, not kept inside the APK.
+    packaging.jniLibs.useLegacyPackaging = true
+
     if (!keyProperties.isEmpty) {
         signingConfigs.create("release") {
             storeFile = file(keyProperties.getProperty("storeFile"))

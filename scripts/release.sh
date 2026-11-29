@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds everything people download into dist/.
 #
+# The app needs ANDROID_NDK_HOME, for the free-server helper.
 # App signing needs DETOUR_KEY_PROPERTIES: the path of a file outside this
 # repository with storeFile, storePassword, keyAlias and keyPassword.
 set -euo pipefail
@@ -18,6 +19,9 @@ server amd64 amd64
 server arm64 arm64
 server armv7 arm 7
 server armv6 arm 6
+
+# The free-server (Cloudflare WARP) helper, packed into the app.
+packages/detour_vpn/warp/build.sh
 
 apks=app/build/app/outputs/flutter-apk
 (cd app && flutter build apk --release --split-per-abi)

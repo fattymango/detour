@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:detour_vpn/detour_vpn.dart';
 import 'package:flutter/material.dart';
 
+import 'free_server.dart';
 import 'import_dialog.dart';
 import 'theme.dart';
 import 'users_screen.dart';
@@ -47,6 +48,7 @@ class ServersScreen extends StatefulWidget {
 
 class _ServersScreenState extends State<ServersScreen> {
   List<TunnelConfig>? _configs;
+  bool _warpAvailable = false;
 
   // Answered servers only, so each is asked once and unreachable ones are retried.
   final _isAdmin = <String, bool>{};
@@ -57,6 +59,9 @@ class _ServersScreenState extends State<ServersScreen> {
   @override
   void initState() {
     super.initState();
+    widget.vpn.warpAvailable().then((v) {
+      if (mounted) setState(() => _warpAvailable = v);
+    });
     _load();
   }
 
@@ -64,7 +69,7 @@ class _ServersScreenState extends State<ServersScreen> {
     final configs = await widget.vpn.listConfigs();
     if (!mounted) return;
     setState(() => _configs = configs);
-    for (final config in configs) {
+    for (final config in configs.where((c) => !c.warp)) {
       if (_latency[config.name] == null) _checkLatency(config);
       if (!_isAdmin.containsKey(config.name)) _checkAdmin(config.name);
     }
@@ -94,6 +99,11 @@ class _ServersScreenState extends State<ServersScreen> {
         pasteFirst: true,
       ),
     );
+    if (name != null) await _load();
+  }
+
+  Future<void> _addFree() async {
+    final name = await addFreeServer(context, widget.vpn, {for (final c in _configs ?? const <TunnelConfig>[]) c.name});
     if (name != null) await _load();
   }
 
@@ -131,7 +141,9 @@ class _ServersScreenState extends State<ServersScreen> {
     final sure = await confirm(
       context,
       title: 'Delete ${config.name}?',
-      message: 'Its invite link has already been used, so you need a new one to add it again.',
+      message: config.warp
+          ? 'You can add a new free server any time.'
+          : 'Its invite link has already been used, so you need a new one to add it again.',
       action: 'Delete',
     );
     if (!sure) return;
@@ -169,10 +181,20 @@ class _ServersScreenState extends State<ServersScreen> {
                   ),
                 ),
       bottomNavigationBar: BottomAction(
-        child: FilledButton.icon(
-          onPressed: _add,
-          icon: const Icon(Icons.content_paste),
-          label: const Text('Paste invite link'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_warpAvailable && !(configs ?? const <TunnelConfig>[]).any((c) => c.warp)) ...[
+              TextButton(onPressed: _addFree, child: const Text('Use a free server')),
+              const SizedBox(height: 4),
+            ],
+            FilledButton.icon(
+              onPressed: _add,
+              icon: const Icon(Icons.content_paste),
+              label: const Text('Paste invite link'),
+            ),
+          ],
         ),
       ),
     );
@@ -185,7 +207,7 @@ class _ServersScreenState extends State<ServersScreen> {
     final unreachable = checked && ms == null;
     final selected = config.name == widget.selected;
     final inUse = config.name == widget.inUse;
-    final detail = [
+    final detail = config.warp ? freeServerDetail : [
       if (unreachable) "Can't be reached" else if (ms != null) '$ms ms' else 'Checking…',
       if (admin) 'Admin',
     ].join(' · ');

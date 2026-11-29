@@ -37,6 +37,18 @@ class ConfigStoreTest {
         store.importConfig("b", link) { _, new -> assertNotEquals(sent, new); true }
     }
 
+    @Test fun storesAWarpAccountWithItsApps() {
+        val account = """{"privateKey":"k+/=","peerKey":"p","endpoint":"162.159.198.1","ipv4":"172.16.0.2"}"""
+        store.addWarp("Free", account)
+        store.setIncludedApps("Free", listOf("org.mozilla.firefox"))
+        val loaded = store.loadConfig("Free")
+        assertEquals(account, loaded.warp)
+        assertEquals(listOf("org.mozilla.firefox"), loaded.includedApplications)
+        assertEquals(true, store.toMap("Free")["warp"])
+        assertFalse(file("Free").readText().contains("privateKey"))
+        assertThrows(ConfigParseException::class.java) { store.addWarp("Free", account) }
+    }
+
     @Test fun keepsThePasswordWhenThereIsNothingToClaim() {
         store.importConfig("a", link) { _, _ -> false }
         assertEquals("invite-secret", store.loadConfig("a").password)

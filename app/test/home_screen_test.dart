@@ -71,4 +71,31 @@ void main() {
     expect(vpn.argsOf('importConfig'), hasLength(1));
     expect(find.byType(PowerButton), findsOneWidget);
   });
+
+  testWidgets('a free server needs the terms accepted first', (tester) async {
+    final vpn = FakeVpn(tester)..configs = [];
+    await tester.pumpWidget(app(const HomeScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No invite? Use a free server'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(vpn.argsOf('addWarp'), isEmpty);
+    await tester.tap(find.text('No invite? Use a free server'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agree and add'));
+    await tester.pumpAndSettle();
+    expect(vpn.argsOf('addWarp'), [{'name': 'Free'}]);
+    expect(find.byType(PowerButton), findsOneWidget);
+    expect(find.text('Free, through Cloudflare WARP'), findsOneWidget);
+  });
+
+  testWidgets('no free server button when the build lacks it', (tester) async {
+    FakeVpn(tester)
+      ..configs = []
+      ..warpAvailable = false;
+    await tester.pumpWidget(app(const HomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('No invite? Use a free server'), findsNothing);
+  });
 }

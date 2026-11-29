@@ -23,6 +23,8 @@ class FakeVpn {
   String? last;
   String state = 'DOWN';
   bool exempt = true;
+  bool warpAvailable = true;
+  Set<String> warp = {};
   bool usageAccess = false;
   String idleAction = 'off';
   int idleMinutes = 5;
@@ -51,7 +53,13 @@ class FakeVpn {
       case 'listConfigs':
         return [
           for (final (name, apps) in configs)
-            {'name': name, 'includedApplications': apps, 'endpointHost': '203.0.113.7', 'endpointPort': 443},
+            {
+              'name': name,
+              'includedApplications': apps,
+              'endpointHost': '203.0.113.7',
+              'endpointPort': 443,
+              'warp': warp.contains(name),
+            },
         ];
       case 'deleteConfig':
         configs.removeWhere((c) => c.$1 == args['name']);
@@ -84,6 +92,11 @@ class FakeVpn {
         return {'users': users, 'config': null};
       case 'previewConfig':
         return {'name': 'aws', 'endpointHost': '1.2.3.4', 'endpointPort': 443, 'username': 'ali'};
+      case 'warpAvailable':
+        return warpAvailable;
+      case 'addWarp':
+        warp.add(args['name'] as String);
+        configs = [...configs, (args['name'] as String, <String>[])];
       case 'importConfig':
         configs = [...configs, (args['name'] as String, <String>[])];
     }
