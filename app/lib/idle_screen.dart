@@ -6,9 +6,12 @@ import 'theme.dart';
 
 /// Chooses what happens when none of the VPN's apps is in use.
 class IdleScreen extends StatefulWidget {
-  const IdleScreen({super.key, required this.vpn});
+  const IdleScreen({super.key, required this.vpn, this.guided = false});
 
   final VpnRepository vpn;
+
+  /// Part of the first-run setup.
+  final bool guided;
 
   @override
   State<IdleScreen> createState() => _IdleScreenState();
@@ -92,6 +95,13 @@ class _IdleScreenState extends State<IdleScreen> with WidgetsBindingObserver {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.guided) ...[
+            const GuideBanner(
+              step: 'Step 3 of 3',
+              text: 'Choose what happens when you stop using your selected apps. You can change this later.',
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(
             'The VPN is in use while Detour or a selected app is on screen, or while data is steadily moving.',
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -103,13 +113,15 @@ class _IdleScreenState extends State<IdleScreen> with WidgetsBindingObserver {
               IdleAction.stop,
               Icons.power_settings_new,
               'Turn off',
-              'Selected apps then use your normal connection.',
+              'The VPN turns off and your selected apps go back to your normal connection. '
+                  'Tap Connect to turn it on again.',
             ),
             (
               IdleAction.standby,
               Icons.bedtime_outlined,
               'Standby',
-              'Selected apps have no internet in the background, and opening one connects again.',
+              'The VPN pauses but stays in place, so selected apps never go around it. '
+                  'They have no internet in the background, and opening one connects again by itself.',
             ),
           ]) ...[
             Semantics(
@@ -137,6 +149,11 @@ class _IdleScreenState extends State<IdleScreen> with WidgetsBindingObserver {
           ],
         ],
       ),
+      bottomNavigationBar: widget.guided
+          ? BottomAction(
+              child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+            )
+          : null,
     );
   }
 }

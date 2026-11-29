@@ -116,6 +116,36 @@ class InfoCard extends StatelessWidget {
   }
 }
 
+/// One step of the first-run setup, at the top of a screen.
+class GuideBanner extends StatelessWidget {
+  const GuideBanner({super.key, required this.step, required this.text});
+
+  final String step;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: colors.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(step, style: theme.textTheme.labelLarge?.copyWith(color: colors.onPrimaryContainer)),
+            const SizedBox(height: 4),
+            Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onPrimaryContainer)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// What to show when a screen has nothing, or failed to load.
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.title, required this.body, this.action});

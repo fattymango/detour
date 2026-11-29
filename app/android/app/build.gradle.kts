@@ -31,6 +31,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Detour"
+        // DETOUR_PREVIEW=1 builds a separate app, to try a fresh install without losing saved servers.
+        if (System.getenv("DETOUR_PREVIEW") != null) {
+            applicationIdSuffix = ".preview"
+            manifestPlaceholders["appLabel"] = "Detour preview"
+        }
     }
 
     // The free-server helper runs as a program, so it must be extracted, not kept inside the APK.

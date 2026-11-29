@@ -1,6 +1,6 @@
 name: detour_vpn
 description: A self-hosted, split-tunnel VPN plugin (per-app routing, per-user limits) that talks to a detour-server instance.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/fattymango/detour
 
 environment:

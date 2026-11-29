@@ -7,10 +7,13 @@ import 'theme.dart';
 /// Pick which installed apps route through a given saved [config]'s tunnel.
 /// Everything left unchecked bypasses the VPN entirely at the OS level.
 class AppSelectorScreen extends StatefulWidget {
-  const AppSelectorScreen({super.key, required this.vpn, required this.config});
+  const AppSelectorScreen({super.key, required this.vpn, required this.config, this.guided = false});
 
   final VpnRepository vpn;
   final TunnelConfig config;
+
+  /// Part of the first-run setup.
+  final bool guided;
 
   @override
   State<AppSelectorScreen> createState() => _AppSelectorScreenState();
@@ -94,27 +97,41 @@ class _AppSelectorScreenState extends State<AppSelectorScreen> {
                 action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
               )
             : apps == null
-                ? const Center(child: CircularProgressIndicator())
-                : Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: TextField(
-                          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search apps'),
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      Expanded(
-                        child: visible.isEmpty
-                            ? const EmptyState(
-                                icon: Icons.search_off,
-                                title: 'No matching apps',
-                                body: 'Check the spelling, or search for less.',
-                              )
-                            : ListView.builder(itemCount: visible.length, itemBuilder: (_, i) => _app(visible[i])),
-                      ),
-                    ],
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: TextField(
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search apps'),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
                   ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? const EmptyState(
+                            icon: Icons.search_off,
+                            title: 'No matching apps',
+                            body: 'Check the spelling, or search for less.',
+                          )
+                        : ListView.builder(
+                            itemCount: visible.length + (widget.guided ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (!widget.guided) return _app(visible[i]);
+                              // Scrolls away, so it never squeezes the list on small screens.
+                              if (i > 0) return _app(visible[i - 1]);
+                              return const Padding(
+                                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                child: GuideBanner(
+                                  step: 'Step 2 of 3',
+                                  text: 'Tick the apps that should use the VPN. The rest keep your normal connection.',
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
         bottomNavigationBar: apps == null
             ? null
             : BottomAction(
@@ -122,8 +139,14 @@ class _AppSelectorScreenState extends State<AppSelectorScreen> {
                     ? 'With none selected, every app uses the VPN'
                     : '${_selected.length} selected. Other apps use your normal connection',
                 child: FilledButton(
-                  onPressed: _changed && !_saving ? _save : null,
-                  child: Text(_saving ? 'Saving…' : 'Save'),
+                  onPressed: (_changed || widget.guided) && !_saving ? _save : null,
+                  child: Text(
+                    _saving
+                        ? 'Saving…'
+                        : widget.guided
+                        ? 'Next'
+                        : 'Save',
+                  ),
                 ),
               ),
       ),

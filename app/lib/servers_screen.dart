@@ -186,8 +186,12 @@ class _ServersScreenState extends State<ServersScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_warpAvailable && !(configs ?? const <TunnelConfig>[]).any((c) => c.warp)) ...[
-              TextButton(onPressed: _addFree, child: const Text('Use a free server')),
-              const SizedBox(height: 4),
+              FilledButton.tonalIcon(
+                onPressed: _addFree,
+                icon: const Icon(Icons.bolt),
+                label: const Text('Use a free server, no setup'),
+              ),
+              const SizedBox(height: 8),
             ],
             FilledButton.icon(
               onPressed: _add,

@@ -17,6 +17,9 @@ void main() {
   const config = TunnelConfig(name: 'a server with a rather long name', includedApplications: ['com.android.chrome']);
   final screens = <String, Widget Function()>{
     'home': () => const HomeScreen(),
+    'welcome': () => const HomeScreen(),
+    'idle setup': () => IdleScreen(vpn: repo, guided: true),
+    'apps setup': () => AppSelectorScreen(vpn: repo, config: config, guided: true),
     'servers': () => ServersScreen(vpn: repo, selected: 'aws', inUse: null, latency: (_) async => 42),
     'people': () => UsersScreen(vpn: repo, config: config),
     'idle': () => IdleScreen(vpn: repo),
@@ -33,7 +36,7 @@ void main() {
             ..physicalSize = size
             ..devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          FakeVpn(tester)
+          final fake = FakeVpn(tester)
             ..exempt = false
             ..usageAccess = true
             ..idleAction = 'standby'
@@ -44,6 +47,9 @@ void main() {
               FakeVpn.user('a-user-name-of-thirty-two-chars-', connected: 3, kbps: 10000, quota: 5000000000, used: 6000000000),
               FakeVpn.user('x', invite: true),
             ];
+          if (name == 'welcome') fake
+            ..configs = []
+            ..state = 'DOWN';
           await tester.pumpWidget(app(build(), theme: detourTheme(brightness), textScale: scale));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);

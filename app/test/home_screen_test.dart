@@ -58,17 +58,25 @@ void main() {
     expect(vpn.argsOf('connect'), hasLength(1));
   });
 
-  testWidgets('with no servers it asks for an invite', (tester) async {
+  testWidgets('with no servers it asks for an invite, then guides through apps and idle', (tester) async {
     final vpn = FakeVpn(tester)..configs = [];
     await tester.pumpWidget(app(const HomeScreen()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paste invite link'));
+    await tester.tap(find.text('I have an invite link'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'detour://x');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(vpn.argsOf('importConfig'), hasLength(1));
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    await tester.tap(find.text('Chrome'));
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(vpn.argsOf('setIncludedApps').single, {'name': 'aws', 'packages': ['com.android.chrome']});
+    expect(find.text('Step 3 of 3'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     expect(find.byType(PowerButton), findsOneWidget);
   });
 
@@ -76,16 +84,20 @@ void main() {
     final vpn = FakeVpn(tester)..configs = [];
     await tester.pumpWidget(app(const HomeScreen()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No invite? Use a free server'));
+    await tester.tap(find.text('Use a free server'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(vpn.argsOf('addWarp'), isEmpty);
-    await tester.tap(find.text('No invite? Use a free server'));
+    await tester.tap(find.text('Use a free server'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agree and add'));
     await tester.pumpAndSettle();
     expect(vpn.argsOf('addWarp'), [{'name': 'Free'}]);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     expect(find.byType(PowerButton), findsOneWidget);
     expect(find.text('Free, through Cloudflare WARP'), findsOneWidget);
   });
@@ -96,6 +108,7 @@ void main() {
       ..warpAvailable = false;
     await tester.pumpWidget(app(const HomeScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('No invite? Use a free server'), findsNothing);
+    expect(find.text('Use a free server'), findsNothing);
+    expect(find.text('Paste invite link'), findsOneWidget);
   });
 }

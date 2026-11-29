@@ -16,6 +16,7 @@ WireGuard is excellent, but it runs over UDP, which some networks block. OpenVPN
 
 ## Customizable
 
+- No server? Tap **Use a free server** (experimental, works with Cloudflare WARP, not affiliated)
 - Choose which apps use the VPN, and change them while connected
 - When idle: stay on, turn off, or standby, after 1 minute to 24 hours
 - Many servers, each with its own apps and people

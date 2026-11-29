@@ -1,6 +1,6 @@
 name: detour
 description: Minimal demo app for the detour_vpn plugin — connect to a self-hosted detour-server.
-version: 0.1.0
+version: 0.2.0+2
 publish_to: "none"
 
 environment:

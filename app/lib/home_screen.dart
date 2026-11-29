@@ -169,6 +169,86 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (name == null || !mounted) return;
     setState(() => _selectedName = name);
     await _loadConfigs();
+    final config = _configs?.where((c) => c.name == name).firstOrNull;
+    if (config == null || !mounted) return;
+    await _push(AppSelectorScreen(vpn: _vpn, config: config, guided: true));
+    await _loadConfigs();
+    if (!mounted) return;
+    await _push(IdleScreen(vpn: _vpn, guided: true));
+    await _loadIdle();
+  }
+
+  Widget _welcome() {
+    final theme = Theme.of(context);
+    Widget step(int n, String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: theme.colorScheme.primaryContainer,
+                child: Text('$n', style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onPrimaryContainer)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
+            ],
+          ),
+        );
+    const big = Size.fromHeight(56);
+    final paste = _warpAvailable
+        ? OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: big),
+            onPressed: _addFirstServer,
+            icon: const Icon(Icons.content_paste),
+            label: const Text('I have an invite link'),
+          )
+        : FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: big),
+            onPressed: _addFirstServer,
+            icon: const Icon(Icons.content_paste),
+            label: const Text('Paste invite link'),
+          );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Welcome to Detour', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                'Only the apps you choose go through the VPN. Everything else uses your normal connection.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 24),
+              step(1, 'Get a server'),
+              step(2, 'Choose your apps'),
+              step(3, "Choose what happens when you're not using them"),
+              const SizedBox(height: 24),
+              if (_warpAvailable) ...[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: big, textStyle: theme.textTheme.titleMedium),
+                  onPressed: () => _addFirstServer(free: true),
+                  icon: const Icon(Icons.bolt),
+                  label: const Text('Use a free server'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'No setup needed. Runs through Cloudflare WARP.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 16),
+              ],
+              paste,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String _apps(TunnelConfig config) {
@@ -249,27 +329,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: configs == null
             ? const Center(child: CircularProgressIndicator())
             : config == null
-                ? EmptyState(
-                    icon: Icons.vpn_key_outlined,
-                    title: 'Add your first server',
-                    body: 'Copy the invite link you were sent, then paste it here.',
-                    action: Column(
-                      children: [
-                        FilledButton.icon(
-                          onPressed: _addFirstServer,
-                          icon: const Icon(Icons.content_paste),
-                          label: const Text('Paste invite link'),
-                        ),
-                        if (_warpAvailable) ...[
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: () => _addFirstServer(free: true),
-                            child: const Text('No invite? Use a free server'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  )
+                ? _welcome()
                 : _dashboard(config),
       ),
     );
